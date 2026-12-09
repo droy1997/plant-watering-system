@@ -1,5 +1,3 @@
-import asyncio
-
 from aioesphomeapi import BinarySensorInfo, BinarySensorState, TextSensorInfo, TextSensorState
 
 from plants.config import Settings
@@ -17,14 +15,11 @@ def make_link():
     events = []
     settings = Settings(esp_host="esp.test", esp_api_key="x", auth_disabled=True, _env_file=None)
 
-    async def build():
-        return EspLink(
-            settings,
-            on_pump=lambda n, name, on, now: events.append(("pump", n, name, on)),
-            on_sequence=lambda running, now, source: events.append(("seq", running, source)),
-        )
-
-    link = asyncio.run(build())
+    link = EspLink(
+        settings,
+        on_pump=lambda n, name, on, now: events.append(("pump", n, name, on)),
+        on_sequence=lambda running, now, source: events.append(("seq", running, source)),
+    )
     link._names = {k: e.name for k, e in ENTITIES.items()}
     return link, events
 

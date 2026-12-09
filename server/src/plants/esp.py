@@ -47,22 +47,12 @@ class EspLink:
         on_pump: Callable[[int, str, bool, datetime], None],
         on_sequence: Callable[[bool, datetime, str], None],
     ):
+        self._settings = settings
         self._tz = settings.tz
         self._on_pump = on_pump
         self._on_sequence = on_sequence
-        self._client = APIClient(
-            settings.esp_host,
-            settings.esp_port,
-            None,
-            noise_psk=settings.esp_api_key,
-            client_info="plant-watering-system",
-        )
-        self._reconnect = ReconnectLogic(
-            client=self._client,
-            on_connect=self._connected,
-            on_disconnect=self._disconnected,
-            name=settings.esp_host,
-        )
+        self._client: APIClient | None = None
+        self._reconnect: ReconnectLogic | None = None
         self.online = False
         self._entities: dict[str, EntityInfo] = {}
         self._names: dict[int, str] = {}
@@ -70,11 +60,27 @@ class EspLink:
         self._states: dict[str, Any] = {}
 
     async def start(self) -> None:
+        # The client needs a running event loop, so it is created here.
+        s = self._settings
+        self._client = APIClient(
+            s.esp_host,
+            s.esp_port,
+            None,
+            noise_psk=s.esp_api_key,
+            client_info="plant-watering-system",
+        )
+        self._reconnect = ReconnectLogic(
+            client=self._client,
+            on_connect=self._connected,
+            on_disconnect=self._disconnected,
+            name=s.esp_host,
+        )
         await self._reconnect.start()
 
     async def stop(self) -> None:
-        await self._reconnect.stop()
-        await self._client.disconnect()
+        if self._reconnect:
+            await self._reconnect.stop()
+            await self._client.disconnect()
 
     async def _connected(self) -> None:
         entities, services = await self._client.list_entities_services()
