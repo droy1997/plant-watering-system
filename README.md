@@ -97,44 +97,17 @@ Give the ESP a fixed IP with a DHCP reservation in the router.
 On the server, once: create `~/services/plants/.env` from `deploy/.env.example`.
 `ESP_API_KEY` is the `api_key` from `firmware/secrets.yaml`.
 
-The tunnel network is owned by the media stack, so the app can start independently of
-it being redeployed. In `~/services/media/compose.yaml` add it to `cloudflared`:
-
-```yaml
-  cloudflared:
-    networks:
-      media:
-        ipv4_address: 172.30.0.10
-      plants_tunnel: {}
-
-networks:
-  media: ...
-  plants_tunnel:
-    name: plants_tunnel
-```
-
-then `docker compose up -d cloudflared` in `~/services/media`. After that, from the Mac:
+The tunnel network (`plants_tunnel`) and the Cloudflare login follow the shared pattern in
+[home-server/docs/exposing-a-service.md](https://github.com/droy1997/home-server/blob/main/docs/exposing-a-service.md).
+For this app: network `plants_tunnel`, hostname `plants.debasmitroy.com`, route to
+`plants:8080`. Put the Access **AUD tag** and **team domain** in `.env`
+(`CF_ACCESS_AUD`, `CF_ACCESS_TEAM_DOMAIN`). Then, from the Mac:
 
 ```sh
 make deploy
 ```
 
-### 3. Public address and login (Cloudflare dashboard)
-
-1. **Zero Trust > Networks > Tunnels >** your tunnel **> Public hostnames > Add:**
-   `plants.debasmitroy.com`, service `http://plants:8080`.
-2. **Zero Trust > Settings > Authentication > Login methods:** add **Google**
-   (needs an OAuth client from Google Cloud Console; Cloudflare's page walks through it)
-   and keep **One-time PIN** as a backup.
-3. **Zero Trust > Access > Applications > Add > Self-hosted:** domain
-   `plants.debasmitroy.com`, policy *Allow* where *Emails* is your address, session 1 week.
-4. Copy the application's **AUD tag** and your **team domain** into `.env`
-   (`CF_ACCESS_AUD`, `CF_ACCESS_TEAM_DOMAIN`), then `make deploy`.
-
-The app checks the Access token on every request, so it refuses anything that did not
-come through the login.
-
-### 4. Discord
+### 3. Discord
 
 Uses the drive-sync bot. Create a `#plants` channel, give the bot *View Channel* and
 *Send Messages* there, then put the bot token and the channel ID in `.env`.
