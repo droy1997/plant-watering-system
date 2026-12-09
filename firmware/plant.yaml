@@ -1,0 +1,168 @@
+# One plant: pump relay, pot switch, settings and state.
+#
+# Included once per plant from plant-waterer.yaml with these vars:
+#   n         plant number (1, 2, ...); used in ids and entity names
+#   name      display name shown on the web page and in Discord
+#   pump_pin  GPIO driving the pump relay
+#   pot_pin   GPIO wired to the roller-lever switch (COM to GND, NO to this pin)
+#
+# Entity names follow the pattern "Plant <n> <thing>". The server app finds
+# entities by these names, so keep the pattern if you edit them.
+
+globals:
+  - id: p${n}_last_watered
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+
+switch:
+  # The relay itself. Internal: only the scripts below may switch it, so every
+  # run goes through the pot check and the duration limit.
+  - platform: gpio
+    id: p${n}_pump
+    pin: ${pump_pin}
+    internal: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - binary_sensor.template.publish:
+          id: p${n}_watering
+          state: true
+      - script.execute: p${n}_cutoff
+    on_turn_off:
+      - script.stop: p${n}_cutoff
+      - binary_sensor.template.publish:
+          id: p${n}_watering
+          state: false
+
+  # Include this plant in the weekly schedule and "Run sequence".
+  - platform: template
+    id: p${n}_enabled
+    name: "Plant ${n} enabled"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+binary_sensor:
+  - platform: gpio
+    id: p${n}_pot
+    name: "Plant ${n} pot"
+    pin:
+      number: ${pot_pin}
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on: ${pot_debounce}
+      - delayed_off: ${pot_debounce}
+    on_release:
+      - switch.turn_off: p${n}_pump
+
+  - platform: template
+    id: p${n}_watering
+    name: "Plant ${n} watering"
+
+number:
+  - platform: template
+    id: p${n}_seconds
+    name: "Plant ${n} seconds"
+    min_value: 0
+    max_value: ${max_seconds}
+    step: 0.5
+    initial_value: ${default_seconds}
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: s
+    mode: box
+
+text_sensor:
+  - platform: template
+    id: p${n}_name
+    name: "Plant ${n} name"
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: 'return {"${name}"};'
+
+  - platform: template
+    id: p${n}_last
+    name: "Plant ${n} last watered"
+    update_interval: 60s
+    lambda: |-
+      uint32_t t = id(p${n}_last_watered);
+      if (t == 0) return {"never"};
+      return ESPTime::from_epoch_local(t).strftime("%Y-%m-%d %H:%M");
+
+script:
+  # Hard safety limit: a pump never stays on longer than this, whatever else happens.
+  - id: p${n}_cutoff
+    mode: restart
+    then:
+      - delay: ${pump_hard_limit}
+      - switch.turn_off: p${n}_pump
+
+  # Water this plant for `seconds` (capped at max_seconds). Skips if the pot is
+  # missing. Ends early if the pot is lifted or "Stop all" is pressed.
+  - id: p${n}_run
+    mode: single
+    parameters:
+      seconds: float
+    then:
+      - if:
+          condition:
+            or:
+              - binary_sensor.is_off: p${n}_pot
+              - lambda: "return seconds <= 0;"
+          then:
+            - logger.log:
+                format: "Plant ${n}: skipped (no pot or 0 s)"
+                level: INFO
+          else:
+            - lambda: "id(busy) = true;"
+            - switch.turn_on: p${n}_pump
+            - wait_until:
+                condition:
+                  or:
+                    - binary_sensor.is_off: p${n}_pot
+                    - lambda: "return id(stop_requested);"
+                timeout: !lambda "return (uint32_t) (std::min(seconds, (float) ${max_seconds}) * 1000);"
+            - switch.turn_off: p${n}_pump
+            - lambda: |-
+                auto now = id(sntp_time).now();
+                if (now.is_valid()) id(p${n}_last_watered) = now.timestamp;
+                id(busy) = false;
+            - component.update: p${n}_last
+
+  # One step of the sequence: run with the plant's default duration if enabled.
+  - id: p${n}_step
+    mode: single
+    then:
+      - if:
+          condition:
+            and:
+              - switch.is_on: p${n}_enabled
+              - lambda: "return !id(stop_requested);"
+          then:
+            - script.execute:
+                id: p${n}_run
+                seconds: !lambda "return id(p${n}_seconds).state;"
+            - script.wait: p${n}_run
+
+api:
+  actions:
+    # Called by the web app: water this plant now for `seconds`.
+    # Refused while anything else is watering (one pump at a time).
+    - action: water_plant_${n}
+      variables:
+        seconds: float
+      then:
+        - if:
+            condition:
+              lambda: "return id(busy) || id(sequence_running).state;"
+            then:
+              - logger.log:
+                  format: "Plant ${n}: refused, another watering is running"
+                  level: WARN
+            else:
+              - lambda: "id(stop_requested) = false;"
+              - script.execute:
+                  id: p${n}_run
+                  seconds: !lambda "return seconds;"

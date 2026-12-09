@@ -1,0 +1,49 @@
+:root {
+  --bg: #fafaf7;
+  --fg: #1d2420;
+  --muted: #6b746e;
+  --line: #e2e4de;
+  --accent: #2f7d4f;
+  --bad: #b3432f;
+  --watering: #e6f2ff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151816; --fg: #e4e8e5; --muted: #98a19b; --line: #2c312e; --watering: #1b2b3d; }
+}
+body { margin: 0 auto; max-width: 960px; padding: 1rem; background: var(--bg); color: var(--fg); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+h1 { margin: 0.5rem 0; font-size: 1.5rem; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+section { border-top: 1px solid var(--line); padding-top: 0.25rem; }
+.summary { border-top: none; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-weight: 600; font-size: 0.85rem; color: var(--muted); }
+tr.watering { background: var(--watering); }
+form { margin: 0; }
+form.inline { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+input[type=number] { width: 4.5rem; }
+input, select, button { font: inherit; padding: 0.3rem 0.5rem; }
+input[type=checkbox] { width: 1.2rem; height: 1.2rem; }
+button { cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: white; border-radius: 6px; }
+button.danger { background: var(--bad); border-color: var(--bad); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.buttons { display: flex; gap: 0.5rem; }
+.good { color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); }
+.tag { font-size: 0.75rem; background: var(--accent); color: white; padding: 0.1rem 0.4rem; border-radius: 4px; }
+.dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.3rem; }
+.dot.on { background: var(--accent); }
+.dot.off { background: var(--bad); }
+.run { padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+#flash { font-size: 0.9rem; padding: 0.3rem 0.6rem; border-radius: 6px; }
+#flash.ok { background: var(--accent); color: white; }
+#flash.error { background: var(--bad); color: white; }
+@media (max-width: 700px) {
+  thead { display: none; }
+  tr { display: block; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+  td { display: block; border: none; padding: 0.2rem 0; }
+}

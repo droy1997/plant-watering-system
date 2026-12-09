@@ -1,0 +1,97 @@
+{# Refreshed every few seconds by app.js. Forms post with fetch (see app.js). #}
+{% set offline = not snap.online %}
+<section class="summary">
+  <p>
+    <span class="dot {{ 'on' if snap.online else 'off' }}"></span>
+    {{ 'Online' if snap.online else 'Offline: showing last known state' }}
+    {% if snap.sequence_running %} &middot; <strong>Sequence running</strong>{% endif %}
+  </p>
+  {% if schedule %}
+    <p>
+      Next run: {{ schedule.next.strftime('%a %b %-d, %H:%M') }}
+      &middot; Last scheduled run ({{ schedule.last.strftime('%a %b %-d, %H:%M') }}):
+      {% if schedule.last_ran %}<span class="good">ran</span>
+      {% else %}<span class="bad">no run recorded</span>{% endif %}
+    </p>
+  {% endif %}
+  <div class="buttons">
+    <form data-post="/sequence/run"><button {{ 'disabled' if offline or snap.busy }}>Run sequence now</button></form>
+    <form data-post="/stop"><button class="danger" {{ 'disabled' if offline }}>Stop all</button></form>
+  </div>
+</section>
+
+<section>
+  <h2>Plants</h2>
+  <table>
+    <thead>
+      <tr><th>Plant</th><th>Pot</th><th>In schedule</th><th>Duration</th><th>Last watered</th><th>Water now</th></tr>
+    </thead>
+    <tbody>
+    {% for p in snap.plants %}
+      <tr class="{{ 'watering' if p.watering }}">
+        <td>{{ p.name }}{% if p.watering %} <span class="tag">watering</span>{% endif %}</td>
+        <td>{% if p.pot %}<span class="good">present</span>{% else %}<span class="muted">empty</span>{% endif %}</td>
+        <td>
+          <form data-post="/plants/{{ p.n }}/enabled">
+            <input type="checkbox" name="on" value="true" data-autosubmit
+                   aria-label="Include {{ p.name }} in the schedule"
+                   {{ 'checked' if p.enabled }} {{ 'disabled' if offline }}>
+          </form>
+        </td>
+        <td>
+          <form data-post="/plants/{{ p.n }}/seconds" class="inline">
+            <input type="number" name="seconds" min="0" max="{{ snap.max_seconds }}" step="0.5"
+                   value="{{ '%g' % p.seconds }}" aria-label="Duration for {{ p.name }}" {{ 'disabled' if offline }}>
+            <span>s</span>
+            <button {{ 'disabled' if offline }}>Save</button>
+          </form>
+        </td>
+        <td>{{ p.last_watered or '-' }}</td>
+        <td>
+          <form data-post="/plants/{{ p.n }}/water" class="inline">
+            <input type="number" name="seconds" min="0.5" max="{{ snap.max_seconds }}" step="0.5"
+                   value="{{ '%g' % (p.seconds or 3) }}" aria-label="Seconds to water {{ p.name }}">
+            <span>s</span>
+            <button {{ 'disabled' if offline or snap.busy or not p.pot }}>Water</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">Waiting for the waterer to connect.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Schedule</h2>
+  <form data-post="/schedule" class="inline">
+    Every
+    <select name="day" aria-label="Day" {{ 'disabled' if offline }}>
+      {% for d in days %}<option {{ 'selected' if d == snap.schedule_day }}>{{ d }}</option>{% endfor %}
+    </select>
+    at
+    <input type="time" name="at" aria-label="Time" required
+           value="{{ snap.schedule_time.strftime('%H:%M') if snap.schedule_time else '08:00' }}" {{ 'disabled' if offline }}>
+    <button {{ 'disabled' if offline }}>Save</button>
+  </form>
+  <p class="muted">If the waterer is off at that time, the run is skipped. Use "Run sequence now" instead.</p>
+</section>
+
+<section>
+  <h2>History</h2>
+  {% for run in runs %}
+    <div class="run">
+      <div><strong>{{ run.started_at.astimezone(tz).strftime('%a %b %-d, %H:%M') }}</strong>
+        <span class="muted">{{ run.source }}{{ ', one plant' if run.kind == 'single' }}</span></div>
+      <div>
+        {% for w in run.waterings %}{{ w.name }} {{ '%.1f' % w.seconds }}s{{ ', ' if not loop.last }}{% else %}Nothing watered{% endfor %}
+      </div>
+      {% if run.skipped %}
+        <div class="muted">Skipped: {% for s in run.skipped %}{{ s.name }} ({{ s.reason }}){{ ', ' if not loop.last }}{% endfor %}</div>
+      {% endif %}
+    </div>
+  {% else %}
+    <p class="muted">No waterings recorded yet.</p>
+  {% endfor %}
+</section>
