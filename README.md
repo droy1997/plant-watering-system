@@ -57,8 +57,8 @@ Pumps are on the existing relay board. Each pot switch: **COM to GND, NO to the 
 | 8 | GPIO25 | GPIO15 |
 
 Do not use GPIO0, GPIO2 or GPIO12 for switches: they decide how the ESP32 boots.
-GPIO5 and GPIO15 are boot pins too, but a switch to GND is harmless on them (ESPHome
-prints a warning about it; that is expected).
+GPIO5 and GPIO15 are boot pins too, but a switch to GND is harmless on them; ESPHome's
+warning about them is expected.
 
 ## Changing things
 

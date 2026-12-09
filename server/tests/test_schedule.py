@@ -27,12 +27,10 @@ def test_next_slot_midweek():
 def test_last_slot_ran_from_history():
     slot = datetime(2026, 12, 13, 8, 0, tzinfo=TZ)
     run = Run(kind="sequence", source="scheduled", started_at=slot)
-    assert last_slot_ran(slot, [run], [])
+    assert last_slot_ran(slot, [run])
     manual = Run(kind="sequence", source="manual", started_at=slot)
-    assert not last_slot_ran(slot, [manual], ["never"])
-
-
-def test_last_slot_ran_from_device_times():
-    slot = datetime(2026, 12, 13, 8, 0, tzinfo=TZ)
-    assert last_slot_ran(slot, [], ["never", "2026-12-13 08:01"])
-    assert not last_slot_ran(slot, [], ["2026-12-06 08:01"])
+    assert not last_slot_ran(slot, [manual])
+    week_old = Run(
+        kind="sequence", source="scheduled", started_at=datetime(2026, 12, 6, 8, 0, tzinfo=TZ)
+    )
+    assert not last_slot_ran(slot, [week_old])

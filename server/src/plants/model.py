@@ -1,5 +1,3 @@
-"""What the app knows about the device and its plants at one moment."""
-
 from dataclasses import dataclass, field
 from datetime import datetime, time
 
@@ -12,7 +10,7 @@ class Plant:
     enabled: bool = False
     seconds: float = 0.0
     watering: bool = False
-    last_watered: str = ""  # as the device reports it: "YYYY-MM-DD HH:MM" or "never"
+    last_watered: str = ""  # "YYYY-MM-DD HH:MM" local, or "never"
 
 
 @dataclass
@@ -48,7 +46,7 @@ class Skip:
 
 @dataclass
 class Run:
-    kind: str  # "sequence" (several plants in order) or "single" (one plant)
+    kind: str  # "sequence" or "single"
     source: str  # "scheduled" or "manual"
     started_at: datetime
     ended_at: datetime | None = None

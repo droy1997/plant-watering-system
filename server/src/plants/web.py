@@ -1,5 +1,3 @@
-"""FastAPI app: the status page, control endpoints, and wiring of all parts."""
-
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -26,8 +24,6 @@ HERE = Path(__file__).parent
 
 
 class Service:
-    """Ties the ESP link, run tracking, history and Discord together."""
-
     def __init__(self, settings: Settings, esp: EspLink | None = None):
         self.settings = settings
         self.history = History(settings.db_path)
@@ -80,16 +76,14 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
         response.headers["Referrer-Policy"] = "same-origin"
         return response
 
-    def user(request: Request) -> str:
-        return verify(request)
+    User = Annotated[str, Depends(verify)]
 
-    def write_access(request: Request, email: Annotated[str, Depends(user)]) -> str:
-        # Only our own page sends this header; a form on another site cannot.
+    def write_access(request: Request, email: User) -> str:
+        # Blocks cross-site form posts: other sites cannot set custom headers.
         if request.headers.get("x-plants") != "1":
             raise HTTPException(403, "Missing request header")
         return email
 
-    User = Annotated[str, Depends(user)]
     Writer = Annotated[str, Depends(write_access)]
 
     def context(request: Request) -> dict:
@@ -102,7 +96,7 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
             schedule = {
                 "next": next_slot(snap.schedule_day, snap.schedule_time, now),
                 "last": slot,
-                "last_ran": last_slot_ran(slot, runs, [p.last_watered for p in snap.plants]),
+                "last_ran": last_slot_ran(slot, runs),
             }
         return {
             "request": request,
@@ -114,18 +108,16 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
         }
 
     @app.get("/healthz")
-    def healthz():
+    async def healthz():
         return {"ok": True, "esp_online": svc.esp.online}
 
     @app.get("/", response_class=HTMLResponse)
-    def index(request: Request, _: User):
+    async def index(request: Request, _: User):
         return templates.TemplateResponse(request, "index.html", context(request))
 
     @app.get("/status", response_class=HTMLResponse)
-    def status(request: Request, _: User):
+    async def status(request: Request, _: User):
         return templates.TemplateResponse(request, "status.html", context(request))
-
-    # --- actions ---------------------------------------------------------------------
 
     def ok(message: str) -> JSONResponse:
         return JSONResponse({"ok": True, "message": message})
@@ -145,14 +137,14 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
         return JSONResponse({"ok": False, "message": exc.detail}, status_code=exc.status_code)
 
     @app.post("/plants/{n}/enabled")
-    def set_enabled(n: int, email: Writer, on: Annotated[bool, Form()] = False):
+    async def set_enabled(n: int, email: Writer, on: Annotated[bool, Form()] = False):
         plant = plant_or_404(n)
         svc.esp.set_enabled(n, on)
         log.info("%s turned %s %s", email, plant.name, "on" if on else "off")
         return ok(f"{plant.name} {'included in' if on else 'left out of'} the schedule")
 
     @app.post("/plants/{n}/seconds")
-    def set_seconds(n: int, email: Writer, seconds: Annotated[float, Form()]):
+    async def set_seconds(n: int, email: Writer, seconds: Annotated[float, Form()]):
         plant = plant_or_404(n)
         if not 0 <= seconds <= svc.esp.snapshot().max_seconds:
             raise HTTPException(422, "Duration out of range")
@@ -175,7 +167,7 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
         return ok(f"Watering {plant.name} for {seconds:g}s")
 
     @app.post("/sequence/run")
-    def run_sequence(email: Writer):
+    async def run_sequence(email: Writer):
         if svc.esp.snapshot().busy:
             raise HTTPException(409, "Another watering is running")
         svc.esp.run_sequence()
@@ -183,13 +175,13 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
         return ok("Sequence started")
 
     @app.post("/stop")
-    def stop(email: Writer):
+    async def stop(email: Writer):
         svc.esp.stop_all()
         log.info("%s pressed stop", email)
         return ok("Stopped")
 
     @app.post("/schedule")
-    def set_schedule(email: Writer, day: Annotated[str, Form()], at: Annotated[str, Form()]):
+    async def set_schedule(email: Writer, day: Annotated[str, Form()], at: Annotated[str, Form()]):
         if day not in DAYS:
             raise HTTPException(422, "Unknown day")
         try:

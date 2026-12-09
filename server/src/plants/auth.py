@@ -1,10 +1,4 @@
-"""Cloudflare Access check.
-
-Cloudflare Access logs the user in before a request reaches the tunnel and adds
-a signed token in the Cf-Access-Jwt-Assertion header. Checking it here means a
-request that did not come through Access (for example from the local network)
-is refused too.
-"""
+"""Verifies the Cloudflare Access token so requests that bypass Access are refused."""
 
 import jwt
 from fastapi import HTTPException, Request

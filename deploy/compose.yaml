@@ -1,8 +1,4 @@
-# Plants web app on the home server. deploy.sh copies this to ~/services/plants/
-# together with server/ ; settings and secrets are in .env next to it.
-#
-# No ports are published. The app is reached only through the Cloudflare
-# tunnel: cloudflared (in the media stack) joins the plants_tunnel network.
+# No published ports: reached only through cloudflared on the plants_tunnel network.
 
 services:
   plants:

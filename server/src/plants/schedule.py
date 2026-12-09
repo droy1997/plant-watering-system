@@ -1,5 +1,3 @@
-"""Weekly schedule arithmetic: next run and whether the last one happened."""
-
 from datetime import datetime, time, timedelta
 
 from .model import Run
@@ -26,13 +24,7 @@ def next_slot(day: str, at: time, now: datetime) -> datetime:
     return last_slot(day, at, now) + timedelta(days=7)
 
 
-def last_slot_ran(slot: datetime, runs: list[Run], last_watered: list[str]) -> bool:
-    """True if a scheduled run is recorded for `slot`, or the device says it watered since.
-
-    `last_watered` are the device's "YYYY-MM-DD HH:MM" strings in local time.
-    """
-    for run in runs:
-        if run.source == "scheduled" and run.started_at >= slot - timedelta(minutes=1):
-            return True
-    stamp = slot.strftime("%Y-%m-%d %H:%M")
-    return any(lw != "never" and lw >= stamp for lw in last_watered if lw)
+def last_slot_ran(slot: datetime, runs: list[Run]) -> bool:
+    return any(
+        r.source == "scheduled" and r.started_at >= slot - timedelta(minutes=1) for r in runs
+    )

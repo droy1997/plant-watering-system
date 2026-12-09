@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Copy the app to the home server and (re)start it with Docker Compose.
-#
-#   deploy/deploy.sh                 deploy to the default host
-#   DEPLOY_HOST=user@host deploy/deploy.sh
-#
-# The server keeps its own .env (secrets) and data/ (history); neither is overwritten.
+# Copy the app to the home server and (re)start it. The server's .env and data/ are kept.
 set -euo pipefail
 
 HOST="${DEPLOY_HOST:-debasmit-roy@droy-latitude}"
@@ -27,6 +22,5 @@ if [ ! -f .env ]; then
 fi
 chmod 600 .env
 docker compose up -d --build --remove-orphans
-docker image prune -f >/dev/null
 docker compose ps
 REMOTE

@@ -1,4 +1,3 @@
-{# Refreshed every few seconds by app.js. Forms post with fetch (see app.js). #}
 {% set offline = not snap.online %}
 <section class="summary">
   <p>
@@ -50,7 +49,7 @@
         <td>
           <form data-post="/plants/{{ p.n }}/water" class="inline">
             <input type="number" name="seconds" min="0.5" max="{{ snap.max_seconds }}" step="0.5"
-                   value="{{ '%g' % (p.seconds or 3) }}" aria-label="Seconds to water {{ p.name }}">
+                   value="{{ '%g' % p.seconds }}" aria-label="Seconds to water {{ p.name }}">
             <span>s</span>
             <button {{ 'disabled' if offline or snap.busy or not p.pot }}>Water</button>
           </form>

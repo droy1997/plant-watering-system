@@ -1,29 +1,13 @@
-# Plant waterer: 8 pumps on relays, one roller-lever pot switch per plant,
-# weekly schedule, manual runs from the web app.
-#
-# Change hardware and defaults here; plant names and pins are in `packages`.
-# Schedule day/time, per-plant on/off and durations are changed from the web
-# page and stored on the device.
-
 substitutions:
   device_name: plant-waterer
   timezone: America/Los_Angeles
-  default_seconds: "3"      # default watering time per plant (s)
-  max_seconds: "60"         # longest single watering the app can ask for (s)
-  pump_hard_limit: 65s      # relay safety cutoff, independent of everything else
-  pot_debounce: 2s          # pot must stay placed/removed this long to count
+  default_seconds: "3"
+  max_seconds: "60"
+  pump_hard_limit: 65s
+  pot_debounce: 2s
 
 esphome:
   name: ${device_name}
-  on_boot:
-    priority: -100
-    then:
-      - binary_sensor.template.publish:
-          id: sequence_running
-          state: false
-      - text_sensor.template.publish:
-          id: run_source
-          state: "none"
 
 esp32:
   board: esp32dev
@@ -42,15 +26,13 @@ ota:
   - platform: esphome
     password: !secret ota_password
 
-# Local fallback page (LAN only), for when the server is down.
 web_server:
   port: 80
   auth:
     username: admin
     password: !secret web_password
 
-# Plants, in watering order. Pot switch pins avoid the boot strapping pins
-# GPIO0, GPIO2 and GPIO12; GPIO5 and GPIO15 are safe with a switch to GND.
+# Watering order. GPIO0, 2 and 12 must not be used for pot switches (boot pins).
 packages:
   plant1: !include { file: plant.yaml, vars: { n: 1, name: "Plant 1", pump_pin: GPIO16, pot_pin: GPIO4 } }
   plant2: !include { file: plant.yaml, vars: { n: 2, name: "Plant 2", pump_pin: GPIO17, pot_pin: GPIO13 } }
@@ -62,10 +44,10 @@ packages:
   plant8: !include { file: plant.yaml, vars: { n: 8, name: "Plant 8", pump_pin: GPIO25, pot_pin: GPIO15 } }
 
 globals:
-  - id: busy              # a pump is running
+  - id: busy
     type: bool
     initial_value: "false"
-  - id: stop_requested    # set by "Stop all", cleared when a new run starts
+  - id: stop_requested
     type: bool
     initial_value: "false"
 
@@ -74,8 +56,6 @@ time:
     id: sntp_time
     timezone: ${timezone}
     on_time:
-      # Every minute: start the sequence if it is the scheduled day and time.
-      # If the device is off or has no time at that minute, the run is skipped.
       - seconds: 0
         then:
           - if:
@@ -85,7 +65,8 @@ time:
                   auto day = id(schedule_day).active_index();
                   return day.has_value() && now.day_of_week == (int) *day + 1 &&
                          now.hour == id(schedule_time).hour &&
-                         now.minute == id(schedule_time).minute;
+                         now.minute == id(schedule_time).minute &&
+                         !id(busy) && !id(sequence_running).state;
               then:
                 - script.execute:
                     id: run_sequence
@@ -115,30 +96,25 @@ binary_sensor:
     name: "Sequence running"
 
 text_sensor:
-  # "scheduled" or "manual": what started the current/last sequence.
   - platform: template
     id: run_source
     name: "Run source"
 
 button:
   - platform: template
-    id: run_sequence_button
     name: "Run sequence"
     on_press:
       - if:
           condition:
-            lambda: "return id(busy) || id(sequence_running).state;"
+            lambda: "return !id(busy) && !id(sequence_running).state;"
           then:
-            - logger.log:
-                format: "Run sequence: refused, another watering is running"
-                level: WARN
-          else:
             - script.execute:
                 id: run_sequence
                 source: "manual"
+          else:
+            - logger.log: "Run sequence: refused, another watering is running"
 
   - platform: template
-    id: stop_all_button
     name: "Stop all"
     on_press:
       - lambda: "id(stop_requested) = true;"
@@ -152,8 +128,7 @@ button:
           state: false
 
 script:
-  # Water every enabled plant in order, one at a time, using each plant's
-  # default duration. Add a step pair here when adding a plant package.
+  # When adding a plant, add its step pair here.
   - id: run_sequence
     mode: single
     parameters:

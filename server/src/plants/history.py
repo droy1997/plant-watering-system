@@ -1,4 +1,4 @@
-"""Watering history in SQLite: one row per finished run."""
+"""Watering history: one SQLite row per finished run."""
 
 import json
 import sqlite3

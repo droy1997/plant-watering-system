@@ -1,10 +1,7 @@
 """Connection to the ESP32 over the ESPHome native API.
 
-Keeps one encrypted connection open (reconnecting automatically), mirrors every
-entity state, reports pump/sequence changes, and sends commands.
-
-Entities are found by their names in the firmware ("Plant 3 pot", "Schedule
-day", ...), so plant names and pins can change in the firmware alone.
+Entities are looked up by their firmware names ("Plant 3 pot", "Schedule day"),
+so plants can be renamed or added in the firmware alone.
 """
 
 import logging
@@ -15,14 +12,9 @@ from typing import Any
 
 from aioesphomeapi import (
     APIClient,
-    BinarySensorState,
     EntityInfo,
     NumberInfo,
-    NumberState,
     ReconnectLogic,
-    SelectState,
-    SwitchState,
-    TextSensorState,
     TimeState,
     UserService,
 )
@@ -33,6 +25,7 @@ from .model import Plant, Snapshot
 log = logging.getLogger(__name__)
 
 PLANT_ENTITY = re.compile(r"^Plant (\d+) (.+)$")
+_UNSEEN = object()
 
 
 class EspUnavailable(Exception):
@@ -42,13 +35,9 @@ class EspUnavailable(Exception):
 def _value(state: Any) -> Any:
     if getattr(state, "missing_state", False):
         return None
-    if isinstance(state, BinarySensorState | SwitchState | NumberState):
-        return state.state
-    if isinstance(state, TextSensorState | SelectState):
-        return state.state
     if isinstance(state, TimeState):
         return time(state.hour, state.minute)
-    return None
+    return getattr(state, "state", None)
 
 
 class EspLink:
@@ -105,9 +94,11 @@ class EspLink:
         if name is None:
             return
         value = _value(state)
-        previous = self._states.get(name)
+        previous = self._states.get(name, _UNSEEN)
         self._states[name] = value
-        if value == previous or (previous is None and not value):
+        # The first state after the app starts is a baseline, not a change. A run
+        # already in progress at that moment is not recorded.
+        if previous is _UNSEEN or value == previous:
             return
         now = datetime.now(self._tz)
         if name == "Sequence running":
@@ -118,8 +109,6 @@ class EspLink:
 
     def _plant_name(self, n: int) -> str:
         return self._states.get(f"Plant {n} name") or f"Plant {n}"
-
-    # --- reading ----------------------------------------------------------------
 
     def snapshot(self) -> Snapshot:
         numbers = sorted(
@@ -148,8 +137,6 @@ class EspLink:
             max_seconds=seconds_info.max_value if isinstance(seconds_info, NumberInfo) else 60,
         )
 
-    # --- commands ---------------------------------------------------------------
-
     def _entity(self, name: str) -> EntityInfo:
         if not self.online:
             raise EspUnavailable("The waterer is offline")
@@ -175,7 +162,8 @@ class EspLink:
         self._client.button_command(self._entity("Stop all").key)
 
     async def water(self, n: int, seconds: float) -> None:
-        self._entity("Stop all")  # raises if offline
+        if not self.online:
+            raise EspUnavailable("The waterer is offline")
         service = self._services.get(f"water_plant_{n}")
         if service is None:
             raise EspUnavailable(f"The waterer has no action for plant {n}")

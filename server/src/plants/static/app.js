@@ -1,4 +1,3 @@
-// Refreshes the status section and sends form actions without reloading the page.
 "use strict";
 
 const REFRESH_MS = 3000;
@@ -13,10 +12,10 @@ function editing() {
 async function refresh() {
   if (editing() || document.hidden) return;
   try {
-    const resp = await fetch("/status", { headers: { "X-Plants": "1" } });
+    const resp = await fetch("/status");
     if (resp.ok) status.innerHTML = await resp.text();
-  } catch (e) {
-    // Network hiccup: keep showing the last state, try again next tick.
+  } catch {
+    // Keep the last state; the next tick retries.
   }
 }
 
@@ -39,7 +38,7 @@ async function send(form) {
     });
     const data = await resp.json().catch(() => ({ message: resp.statusText }));
     show(data.message || (resp.ok ? "Done" : "Failed"), resp.ok);
-  } catch (e) {
+  } catch {
     show("Could not reach the server", false);
   }
   if (document.activeElement) document.activeElement.blur();

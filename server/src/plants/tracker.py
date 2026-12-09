@@ -1,8 +1,7 @@
-"""Turns pump and sequence state changes from the device into finished runs.
+"""Turns "Sequence running" and "Plant N watering" changes into finished runs.
 
-The device reports "Plant N watering" on/off and "Sequence running" on/off.
-A sequence run collects every pump that ran between sequence on and off.
-A pump that runs outside a sequence is a single manual watering.
+Pumps that run between sequence on and off belong to that sequence; a pump
+running outside a sequence is a single manual watering.
 """
 
 from collections.abc import Callable

@@ -1,4 +1,4 @@
-"""Discord message after each watering, posted by the existing bot."""
+"""Discord message after each watering."""
 
 import logging
 
