@@ -1,9 +1,9 @@
 # Wiring
 
-Board: 38-pin ESP32-WROOM-32 dev board (USB-C). "Pin" numbers below are the 1-38
-numbers from the board's pinout card. Held **USB at the bottom**, pins 1-19 are on the
-left (pin 1 at the top, 3.3V) and pins 20-38 on the right (pin 38 at the top, GND).
-Check each against the label printed on the board as you wire.
+Board: 38-pin ESP32-WROOM-32 dev board (USB-C). Find pins by the labels printed on the
+board, or on its pinout card:
+
+![ESP32 pinout](esp32-pinout.jpg)
 
 ## Overview
 
@@ -27,13 +27,13 @@ The 5V supply has two wires. **+** feeds everything that needs 5V; **-** joins e
 
 - **DC+** on the relay board: the supply's + wire, twisted together with a wire to COM1.
   Then short wires COM1 -> COM2 -> ... -> COM8, so all relays share the 5V feed.
-- **ESP32 VIN 5V** (pin 19): to the + side, either soldered to the
+- **ESP32 VIN 5V**: to the + side, either soldered to the
   supply's + wire before DC+, or as a third wire into DC+ if it fits snugly.
 - **DC-** on the relay board: the supply's - wire, twisted with a wire to the ground bus.
 - **Ground bus:** about 5 cm of stripped solid wire with each ground wire soldered along
   it. On it: the DC- wire, one ESP32 GND, and the - wire of all 8 pumps. Cover it with
   heat shrink or tape.
-- **ESP32 GND:** pin 14, 32 or 38. The ESP32 must share ground with
+- **ESP32 GND:** any of its GND pins. The ESP32 must share ground with
   the relay board, or the IN signals won't switch the relays reliably.
 - If the relay board has a **JD-VCC** jumper, leave it on.
 
@@ -47,21 +47,21 @@ below the pots.
 
 ## Pins
 
-| Plant | Relay input | Pump GPIO | Pin | Pot switch GPIO | Pin |
-|---|---|---|---|---|---|
-| 1 | IN1 | GPIO16 (RX2) | 27 | GPIO4 | 26 |
-| 2 | IN2 | GPIO17 (TX2) | 28 | GPIO13 | 15 |
-| 3 | IN3 | GPIO18 | 30 | GPIO26 | 10 |
-| 4 | IN4 | GPIO19 | 31 | GPIO27 | 11 |
-| 5 | IN5 | GPIO21 | 33 | GPIO32 | 7 |
-| 6 | IN6 | GPIO22 | 36 | GPIO33 | 8 |
-| 7 | IN7 | GPIO23 | 37 | GPIO5 | 29 |
-| 8 | IN8 | GPIO25 | 9 | GPIO15 | 23 |
+| Plant | Relay input | Pump GPIO | Pot switch GPIO |
+|---|---|---|---|
+| 1 | IN1 | GPIO16 (RX2) | GPIO4 |
+| 2 | IN2 | GPIO17 (TX2) | GPIO13 |
+| 3 | IN3 | GPIO18 | GPIO26 |
+| 4 | IN4 | GPIO19 | GPIO27 |
+| 5 | IN5 | GPIO21 | GPIO32 |
+| 6 | IN6 | GPIO22 | GPIO33 |
+| 7 | IN7 | GPIO23 | GPIO5 |
+| 8 | IN8 | GPIO25 | GPIO15 |
 
 Relay inputs use female-to-female Dupont jumpers; no soldering needed.
 
-Skip pins 34 and 35 (RX0, TX0): they carry USB serial. Pins 16-18 and 20-22 (GPIO6-11)
-are wired to the flash chip; never connect anything to them. Don't use GPIO0, GPIO2 or GPIO12
+Leave RX0/TX0 (GPIO3, GPIO1) free: they carry USB serial. GPIO6-11 are wired to the
+flash chip; never connect anything to them. Don't use GPIO0, GPIO2 or GPIO12
 for switches: they decide how the ESP32 boots. GPIO5 and GPIO15 are boot pins too, but a
 switch to GND is harmless on them; ESPHome's warning about them is expected.
 
