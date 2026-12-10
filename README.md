@@ -25,6 +25,7 @@ pot switches + pump relays
 | `firmware/secrets.yaml.example` | Template for `secrets.yaml` (WiFi, API key, passwords; not committed) |
 | `server/` | Web app (Python, FastAPI); `src/plants/` code, `tests/` tests, `Dockerfile` |
 | `deploy/` | `compose.yaml`, `.env.example`, `deploy.sh` for the home server |
+| `docs/wiring.md` | Wiring, pin positions, hardware test order |
 | `Makefile` | Everyday commands (`make help`) |
 
 ## How it behaves
@@ -42,8 +43,8 @@ pot switches + pump relays
 
 ## Wiring
 
-Pumps are on the existing relay board. Each pot switch: **COM to GND, NO to the GPIO**
-(NC unused). No resistors: the ESP32's internal pull-ups are used.
+Full wiring (power, relays, pumps, pot switches, pin positions, test order):
+[docs/wiring.md](docs/wiring.md). Summary:
 
 | Plant | Pump relay | Pot switch |
 |---|---|---|
@@ -55,10 +56,6 @@ Pumps are on the existing relay board. Each pot switch: **COM to GND, NO to the 
 | 6 | GPIO22 | GPIO33 |
 | 7 | GPIO23 | GPIO5 |
 | 8 | GPIO25 | GPIO15 |
-
-Do not use GPIO0, GPIO2 or GPIO12 for switches: they decide how the ESP32 boots.
-GPIO5 and GPIO15 are boot pins too, but a switch to GND is harmless on them; ESPHome's
-warning about them is expected.
 
 ## Changing things
 
