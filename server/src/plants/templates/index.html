@@ -2,18 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5ef">
   <title>Plants</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
+  <script src="/static/app.js?v={{ asset_version }}" defer></script>
 </head>
 <body>
-  <header>
-    <h1>Plants</h1>
-    <div id="flash" role="status" aria-live="polite"></div>
-  </header>
   <main id="status">
     {% include "status.html" %}
   </main>
+  <div id="flash" role="status" aria-live="polite"></div>
 </body>
 </html>

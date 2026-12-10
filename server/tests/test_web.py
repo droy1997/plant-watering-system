@@ -154,3 +154,16 @@ def test_auth_required_when_enabled(tmp_path):
 def test_settings_refuse_missing_auth():
     with pytest.raises(ValueError):
         Settings(esp_host="h", esp_api_key="k", _env_file=None)
+
+
+def test_rename(env):
+    client, esp, service = env
+    resp = client.post("/plants/1/name", data={"name": "  Sweet   basil "}, headers=HEADERS)
+    assert resp.status_code == 200
+    assert client.post("/plants/1/name", data={"name": "   "}, headers=HEADERS).status_code == 422
+    assert (
+        client.post("/plants/1/name", data={"name": "x" * 25}, headers=HEADERS).status_code == 422
+    )
+    assert service.names == {1: "Sweet basil"}
+    assert service.history.names() == {1: "Sweet basil"}
+    assert esp.calls == []

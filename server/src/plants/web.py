@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, time
@@ -21,6 +22,7 @@ from .tracker import RunTracker, skipped_plants
 
 log = logging.getLogger(__name__)
 HERE = Path(__file__).parent
+NAME_MAX_LENGTH = 24
 
 
 class Service:
@@ -32,8 +34,11 @@ class Service:
             if settings.discord_enabled
             else None
         )
+        self.names = self.history.names()
         self.tracker = RunTracker(self._run_finished)
-        self.esp = esp or EspLink(settings, self.tracker.pump, self.tracker.sequence)
+        self.esp = esp or EspLink(
+            settings, self.tracker.pump, self.tracker.sequence, plant_names=self.names
+        )
         self._tasks: set[asyncio.Task] = set()
 
     def _run_finished(self, run: Run) -> None:
@@ -50,11 +55,25 @@ class Service:
             task.add_done_callback(self._tasks.discard)
 
 
+def short_date(value: str) -> str:
+    """'2026-12-06 08:00' from the ESP -> 'Dec 6'."""
+    try:
+        return datetime.strptime(value, "%Y-%m-%d %H:%M").strftime("%b %-d")
+    except ValueError:
+        return value
+
+
 def create_app(settings: Settings | None = None, service: Service | None = None) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
     verify = AccessVerifier(settings)
     templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.filters["short_date"] = short_date
+    # Changes with every deploy that touches the CSS or JS, so browsers and
+    # Cloudflare fetch the new files instead of serving cached ones.
+    asset_version = hashlib.sha256(
+        b"".join((HERE / "static" / f).read_bytes() for f in ("style.css", "app.js"))
+    ).hexdigest()[:10]
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -105,6 +124,8 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
             "schedule": schedule,
             "days": DAYS,
             "tz": settings.tz,
+            "asset_version": asset_version,
+            "name_max_length": NAME_MAX_LENGTH,
         }
 
     @app.get("/healthz")
@@ -142,6 +163,17 @@ def create_app(settings: Settings | None = None, service: Service | None = None)
         svc.esp.set_enabled(n, on)
         log.info("%s turned %s %s", email, plant.name, "on" if on else "off")
         return ok(f"{plant.name} {'included in' if on else 'left out of'} the schedule")
+
+    @app.post("/plants/{n}/name")
+    async def set_name(n: int, email: Writer, name: Annotated[str, Form()]):
+        plant = plant_or_404(n)
+        name = " ".join(name.split())
+        if not 1 <= len(name) <= NAME_MAX_LENGTH:
+            raise HTTPException(422, f"Name must be 1 to {NAME_MAX_LENGTH} characters")
+        svc.history.set_name(n, name)
+        svc.names[n] = name
+        log.info("%s renamed %s to %s", email, plant.name, name)
+        return ok(f"Renamed to {name}")
 
     @app.post("/plants/{n}/seconds")
     async def set_seconds(n: int, email: Writer, seconds: Annotated[float, Form()]):

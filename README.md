@@ -61,8 +61,9 @@ Full wiring (power, relays, pumps, pot switches, pin positions, test order):
 
 | To change | Where |
 |---|---|
-| Plant names, pins | `packages:` in `firmware/plant-waterer.yaml`, then `make ota` |
+| Pins, default names | `packages:` in `firmware/plant-waterer.yaml`, then `make ota` |
 | Default/max duration, safety limit, timezone | `substitutions:` in `firmware/plant-waterer.yaml` |
+| Plant names | The web page (stored on the server) |
 | Schedule day and time, per-plant on/off, per-plant duration | The web page (stored on the ESP) |
 | ESP address, Discord, Cloudflare settings | `~/services/plants/.env` on the server, then `make deploy` |
 

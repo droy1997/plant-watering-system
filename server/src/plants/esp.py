@@ -1,7 +1,8 @@
 """Connection to the ESP32 over the ESPHome native API.
 
 Entities are looked up by their firmware names ("Plant 3 pot", "Schedule day"),
-so plants can be renamed or added in the firmware alone.
+so plants can be added in the firmware alone. Names set on the web page
+are stored by the server and win over the firmware names.
 """
 
 import logging
@@ -46,11 +47,13 @@ class EspLink:
         settings: Settings,
         on_pump: Callable[[int, str, bool, datetime], None],
         on_sequence: Callable[[bool, datetime, str], None],
+        plant_names: dict[int, str] | None = None,
     ):
         self._settings = settings
         self._tz = settings.tz
         self._on_pump = on_pump
         self._on_sequence = on_sequence
+        self._plant_names = plant_names if plant_names is not None else {}
         self._client: APIClient | None = None
         self._reconnect: ReconnectLogic | None = None
         self.online = False
@@ -114,7 +117,7 @@ class EspLink:
             self._on_pump(n, self._plant_name(n), bool(value), now)
 
     def _plant_name(self, n: int) -> str:
-        return self._states.get(f"Plant {n} name") or f"Plant {n}"
+        return self._plant_names.get(n) or self._states.get(f"Plant {n} name") or f"Plant {n}"
 
     def snapshot(self) -> Snapshot:
         numbers = sorted(

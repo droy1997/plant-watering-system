@@ -1,4 +1,4 @@
-"""Watering history: one SQLite row per finished run."""
+"""Watering history (one SQLite row per finished run) and plant names."""
 
 import json
 import sqlite3
@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS runs (
     skipped     TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS runs_started ON runs (started_at);
+CREATE TABLE IF NOT EXISTS plant_names (
+    plant  INTEGER PRIMARY KEY,
+    name   TEXT NOT NULL
+);
 """
 
 
@@ -60,6 +64,17 @@ class History:
             )
             for kind, source, started, ended, waterings, skipped in rows
         ]
+
+    def names(self) -> dict[int, str]:
+        return dict(self._db.execute("SELECT plant, name FROM plant_names").fetchall())
+
+    def set_name(self, plant: int, name: str) -> None:
+        with self._db:
+            self._db.execute(
+                "INSERT INTO plant_names (plant, name) VALUES (?, ?)"
+                " ON CONFLICT (plant) DO UPDATE SET name = excluded.name",
+                (plant, name),
+            )
 
     def close(self) -> None:
         self._db.close()
